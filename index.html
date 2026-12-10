@@ -236,10 +236,6 @@
             <div class="map-preview" style="background: linear-gradient(to bottom, #6a2a2a, #111);">血腥峡谷</div>
             <div class="map-info"><h3>血腥峡谷</h3><p>昏暗的红色峡谷地貌，岩石与掩体交错，远距离狙击与近战交织。</p></div>
           </div>
-          <div class="map-card" data-map="frog_town">
-            <div class="map-preview" style="background: linear-gradient(to bottom, #4a8a6a, #111);">青蛙小镇</div>
-            <div class="map-info"><h3>青蛙小镇</h3><p>宁静的绿色小镇，有普通方块建筑、带门的房子和镂空大窗户的大房子。</p></div>
-          </div>
         </div>
         <button class="btn-shop" id="openShopBtn">进入黑市商店</button>
       </div>
@@ -310,7 +306,7 @@
       <div class="utility-item">💊 医疗包: <span id="medkitCount">0</span> (按H使用)</div>
       <div class="utility-item">💣 手雷: <span id="grenadeCount">0</span> (按G投掷)</div>
     </div>
-    <div class="loot-container">按 C/Z 蹲下 | 按 V 切换人称 | 按 F 开门 | 按 TAB 打开背包 | 包内总价值: <span id="lootValue" class="hud-val">0</span></div>
+    <div class="loot-container">按 C/Z 蹲下 | 按 V 切换人称 | 按 TAB 打开背包 | 包内总价值: <span id="lootValue" class="hud-val">0</span></div>
   </div>
   
   <div id="crosshair">
@@ -482,28 +478,22 @@
       medkit: { name: '医疗包', value: 100, matrix: [[1,1]], type: 'medkit' },
       grenade: { name: '手雷', value: 120, matrix: [[1]], type: 'grenade' },
       
+      // 新增武器
       eqM1918: { name: 'M1918冲锋枪', value: 350, matrix: [[1,1,1],[0,1,0]], type: 'eq-weapon' },
       eqPistol: { name: '手枪', value: 100, matrix: [[1,1]], type: 'eq-weapon' },
-      eqMosin: { name: '莫辛纳甘', value: 500, matrix: [[1,1,1,1,1],[0,1,0,0,0]], type: 'eq-weapon' },
-      
-      eqSteelHelmet: { name: '金属钢盔', value: 200, matrix: [[1,1],[1,1]], type: 'eq-helmet' },
-      eqBallisticHelmet: { name: '防弹头盔', value: 350, matrix: [[1,1],[1,1]], type: 'eq-helmet' },
-      eqSoftArmor: { name: '软质防弹衣', value: 300, matrix: [[1,1],[1,1],[1,1]], type: 'eq-armor' },
-      eqHeavyArmor: { name: '重型全身护甲', value: 600, matrix: [[1,1],[1,1],[1,1]], type: 'eq-armor' },
-      fragGrenade: { name: '破片手雷', value: 150, matrix: [[1]], type: 'grenade' },
-      blastGrenade: { name: '爆破手雷', value: 200, matrix: [[1]], type: 'grenade' }
+      eqMosin: { name: '莫辛纳甘', value: 500, matrix: [[1,1,1,1,1],[0,1,0,0,0]], type: 'eq-weapon' }
     };
 
     let gameState = 'menu'; 
     let stash = new Array(100).fill(null); 
     let wallet = 500; 
     let currentMap = 'suburb';
-    let lobbyEquipped = { helmet: null, armor: null, weapon: null, medkit: false, grenade: null };
+    let lobbyEquipped = { helmet: false, armor: false, weapon: null, medkit: false, grenade: false };
     let currentWeapon = null;
     let playerArmor = 0;
     let playerMedkits = 0;
     let playerGrenades = 0;
-    let playerHelmet = null; 
+    let playerHelmet = false; 
 
     let stamina = 100;
     let isSprinting = false;
@@ -523,6 +513,8 @@
       smg: { name: '冲锋枪', damage: 15, fireRate: 0.06, magSize: 40, zoomFOV: 60, type: 'rifle' },
       shotgun: { name: '散弹枪', damage: 150, fireRate: 0.8, magSize: 8, zoomFOV: 60, type: 'shotgun' },
       lmg: { name: '轻机枪', damage: 30, fireRate: 0.08, magSize: 100, zoomFOV: 55, type: 'shotgun' },
+      
+      // 新增武器数据
       m1918: { name: 'M1918冲锋枪', damage: 20, fireRate: 0.07, magSize: 20, zoomFOV: 60, type: 'rifle' },
       pistol: { name: '手枪', damage: 35, fireRate: 0.3, magSize: 8, zoomFOV: 65, type: 'pistol' },
       mosin: { name: '莫辛纳甘', damage: 120, fireRate: 1.2, magSize: 5, zoomFOV: 15, type: 'sniper' }
@@ -589,22 +581,14 @@
     const fpWeaponAimPos = new THREE.Vector3(0, -0.07, -0.3);
     fpWeaponGroup.position.copy(fpWeaponBasePos);
 
-    // 枪口火焰
-    const muzzleFlash = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 1 }));
-    muzzleFlash.position.set(0, 0.02, -0.9);
-    muzzleFlash.visible = false;
-    fpWeaponGroup.add(muzzleFlash);
-
     const tracers = [];
     const particles = [];
     const grenadesInFlight = [];
-    const activeBullets = []; // 物理子弹
 
     // ============ 地图与场景生成 ============
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshStandardMaterial({ color: 0x222233, roughness: 0.9 }));
     ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
     let walls = [], enemies = [], lootBoxes = [], plants = [], extractZone = null, extractMesh = null;
-    let doors = []; 
 
     function clearMap() {
       walls.forEach(w => scene.remove(w.group)); walls = [];
@@ -615,151 +599,38 @@
       tracers.forEach(t => scene.remove(t.mesh)); tracers.length = 0;
       particles.forEach(p => scene.remove(p.mesh)); particles.length = 0;
       grenadesInFlight.forEach(g => scene.remove(g.mesh)); grenadesInFlight.length = 0;
-      doors.forEach(d => scene.remove(d.group)); doors = [];
-      activeBullets.forEach(b => scene.remove(b.mesh)); activeBullets.length = 0;
     }
 
-    // 类型1：普通建筑物
-    function addSolidBuilding(x, z, w, h, d, color = 0x3a3a4a) {
+    function addBuilding(x, z, w, h, d, color = 0x3a3a4a, glowColor = null) {
       const group = new THREE.Group();
       group.position.set(x, 0, z);
+      
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.2 }));
       mesh.position.y = h/2; mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh);
       
       const edges = new THREE.EdgesGeometry(mesh.geometry);
-      const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x555566, transparent: true, opacity: 0.8 }));
+      const lineColor = glowColor !== null ? glowColor : 0x555566;
+      const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: lineColor, transparent: true, opacity: 0.8 }));
       line.position.copy(mesh.position); group.add(line);
+      
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.4, d + 0.4), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 }));
+      base.position.y = 0.2; base.castShadow = true; base.receiveShadow = true; group.add(base);
+      
+      if (w > 5 && d > 5) {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.8, h, 0.8), new THREE.MeshStandardMaterial({ color: 0x2a2a35 }));
+        pillar.position.y = h/2; pillar.castShadow = true; group.add(pillar);
+        
+        const crateGeo = new THREE.BoxGeometry(1.5, 1, 1.5);
+        const crateMat = new THREE.MeshStandardMaterial({ color: 0x443322 });
+        const crate1 = new THREE.Mesh(crateGeo, crateMat);
+        crate1.position.set(w/2 - 1.5, 0.5, -d/2 + 1.5); crate1.castShadow = true; group.add(crate1);
+        
+        const terminal = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 0.5), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x00ffcc, emissiveIntensity: 0.5 }));
+        terminal.position.set(-w/2 + 1, 0.6, d/2 - 1); group.add(terminal);
+      }
 
       scene.add(group);
       walls.push({ group, pos: new THREE.Vector3(x, h/2, z), size: new THREE.Vector3(w, h, d) });
-    }
-
-    // 类型2：房子（有门、屋檐、可进入、内部有箱子）
-    function addHouseWithDoor(x, z, w, h, d, color = 0x6a5a4a) {
-      const group = new THREE.Group();
-      group.position.set(x, 0, z);
-      
-      const wallThickness = 0.4;
-      const wallMat = new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x883333, roughness: 0.8 }); 
-      const doorMat = new THREE.MeshStandardMaterial({ color: 0x553311, roughness: 0.9 });
-
-      const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.2, d), new THREE.MeshStandardMaterial({ color: 0x111111 }));
-      floor.position.y = 0.1; floor.receiveShadow = true; group.add(floor);
-
-      const doorWidth = 2.5;
-      const doorHeight = 3;
-
-      // 前墙
-      const frontWallL = new THREE.Mesh(new THREE.BoxGeometry((w - doorWidth) / 2, h, wallThickness), wallMat);
-      frontWallL.position.set(-w/4 - doorWidth/4, h/2, d/2); frontWallL.castShadow = true; frontWallL.receiveShadow = true; group.add(frontWallL);
-      const frontWallR = new THREE.Mesh(new THREE.BoxGeometry((w - doorWidth) / 2, h, wallThickness), wallMat);
-      frontWallR.position.set(w/4 + doorWidth/4, h/2, d/2); frontWallR.castShadow = true; frontWallR.receiveShadow = true; group.add(frontWallR);
-      const frontWallTop = new THREE.Mesh(new THREE.BoxGeometry(doorWidth, h - doorHeight, wallThickness), wallMat);
-      frontWallTop.position.set(0, doorHeight + (h - doorHeight)/2, d/2); frontWallTop.castShadow = true; group.add(frontWallTop);
-
-      // 后墙、左墙、右墙
-      const backWall = new THREE.Mesh(new THREE.BoxGeometry(w, h, wallThickness), wallMat);
-      backWall.position.set(0, h/2, -d/2); backWall.castShadow = true; backWall.receiveShadow = true; group.add(backWall);
-      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallThickness, h, d), wallMat);
-      leftWall.position.set(-w/2, h/2, 0); leftWall.castShadow = true; leftWall.receiveShadow = true; group.add(leftWall);
-      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(wallThickness, h, d), wallMat);
-      rightWall.position.set(w/2, h/2, 0); rightWall.castShadow = true; rightWall.receiveShadow = true; group.add(rightWall);
-
-      // 屋檐
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1, 0.3, d + 1), roofMat);
-      roof.position.y = h + 0.15; roof.castShadow = true; roof.receiveShadow = true; group.add(roof);
-
-      // 门
-      const doorPivot = new THREE.Group();
-      doorPivot.position.set(-doorWidth/2, 0, d/2); 
-      const door = new THREE.Mesh(new THREE.BoxGeometry(doorWidth, doorHeight, 0.1), doorMat);
-      door.position.set(doorWidth/2, doorHeight/2, 0); door.castShadow = true; doorPivot.add(door);
-      group.add(doorPivot);
-      
-      doors.push({ pivot: doorPivot, isOpen: false, targetAngle: 0, currentAngle: 0, group });
-
-      // 内部箱子
-      const crateGeo = new THREE.BoxGeometry(1.2, 1.2, 1.2);
-      const crateMat = new THREE.MeshStandardMaterial({ color: 0x664422, roughness: 0.8 });
-      const crate1 = new THREE.Mesh(crateGeo, crateMat);
-      crate1.position.set(w/4, 0.6, -d/4); crate1.castShadow = true; crate1.receiveShadow = true; group.add(crate1);
-      
-      const terminal = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 0.4), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x00ffcc, emissiveIntensity: 0.5 }));
-      terminal.position.set(-w/4, 0.5, -d/4); group.add(terminal);
-
-      scene.add(group);
-      
-      // 碰撞体
-      walls.push({ group: frontWallL, pos: new THREE.Vector3(x - w/4 - doorWidth/4, h/2, z + d/2), size: new THREE.Vector3((w - doorWidth) / 2, h, wallThickness) });
-      walls.push({ group: frontWallR, pos: new THREE.Vector3(x + w/4 + doorWidth/4, h/2, z + d/2), size: new THREE.Vector3((w - doorWidth) / 2, h, wallThickness) });
-      walls.push({ group: frontWallTop, pos: new THREE.Vector3(x, doorHeight + (h - doorHeight)/2, z + d/2), size: new THREE.Vector3(doorWidth, h - doorHeight, wallThickness) });
-      walls.push({ group: backWall, pos: new THREE.Vector3(x, h/2, z - d/2), size: new THREE.Vector3(w, h, wallThickness) });
-      walls.push({ group: leftWall, pos: new THREE.Vector3(x - w/2, h/2, z), size: new THREE.Vector3(wallThickness, h, d) });
-      walls.push({ group: rightWall, pos: new THREE.Vector3(x + w/2, h/2, z), size: new THREE.Vector3(wallThickness, h, d) });
-      
-      lootBoxes.push({ mesh: crate1, pos: new THREE.Vector3(x + w/4, 0.6, z - d/4), looted: false, isCorpse: false });
-    }
-
-    // 类型3：大房子（无门，镂空大窗直接进入）
-    function addBigHouse(x, z, w, h, d, color = 0x8a7a6a) {
-      const group = new THREE.Group();
-      group.position.set(x, 0, z);
-      
-      const wallThickness = 0.4;
-      const wallMat = new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x556677, roughness: 0.8 });
-
-      const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.2, d), new THREE.MeshStandardMaterial({ color: 0x111111 }));
-      floor.position.y = 0.1; floor.receiveShadow = true; group.add(floor);
-
-      const holeWidth = w * 0.6;
-      const holeHeight = h * 0.6;
-      
-      // 前后墙留大洞
-      const fwL = new THREE.Mesh(new THREE.BoxGeometry((w - holeWidth)/2, h, wallThickness), wallMat);
-      fwL.position.set(-w/2 + (w - holeWidth)/4, h/2, d/2); fwL.castShadow = true; group.add(fwL);
-      const fwR = new THREE.Mesh(new THREE.BoxGeometry((w - holeWidth)/2, h, wallThickness), wallMat);
-      fwR.position.set(w/2 - (w - holeWidth)/4, h/2, d/2); fwR.castShadow = true; group.add(fwR);
-      const fwTop = new THREE.Mesh(new THREE.BoxGeometry(holeWidth, h - holeHeight, wallThickness), wallMat);
-      fwTop.position.set(0, holeHeight + (h - holeHeight)/2, d/2); fwTop.castShadow = true; group.add(fwTop);
-      
-      const bwL = new THREE.Mesh(new THREE.BoxGeometry((w - holeWidth)/2, h, wallThickness), wallMat);
-      bwL.position.set(-w/2 + (w - holeWidth)/4, h/2, -d/2); bwL.castShadow = true; group.add(bwL);
-      const bwR = new THREE.Mesh(new THREE.BoxGeometry((w - holeWidth)/2, h, wallThickness), wallMat);
-      bwR.position.set(w/2 - (w - holeWidth)/4, h/2, -d/2); bwR.castShadow = true; group.add(bwR);
-      const bwTop = new THREE.Mesh(new THREE.BoxGeometry(holeWidth, h - holeHeight, wallThickness), wallMat);
-      bwTop.position.set(0, holeHeight + (h - holeHeight)/2, -d/2); bwTop.castShadow = true; group.add(bwTop);
-
-      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallThickness, h, d), wallMat);
-      leftWall.position.set(-w/2, h/2, 0); leftWall.castShadow = true; group.add(leftWall);
-      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(wallThickness, h, d), wallMat);
-      rightWall.position.set(w/2, h/2, 0); rightWall.castShadow = true; group.add(rightWall);
-
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1, 0.3, d + 1), roofMat);
-      roof.position.y = h + 0.15; roof.castShadow = true; group.add(roof);
-
-      const crateGeo = new THREE.BoxGeometry(1.2, 1.2, 1.2);
-      const crateMat = new THREE.MeshStandardMaterial({ color: 0x664422, roughness: 0.8 });
-      const crate1 = new THREE.Mesh(crateGeo, crateMat);
-      crate1.position.set(0, 0.6, 0); crate1.castShadow = true; group.add(crate1);
-      
-      const crate2 = new THREE.Mesh(crateGeo, crateMat);
-      crate2.position.set(w/4, 0.6, d/4); crate2.castShadow = true; group.add(crate2);
-
-      scene.add(group);
-      
-      walls.push({ group: fwL, pos: new THREE.Vector3(x - w/2 + (w - holeWidth)/4, h/2, z + d/2), size: new THREE.Vector3((w - holeWidth)/2, h, wallThickness) });
-      walls.push({ group: fwR, pos: new THREE.Vector3(x + w/2 - (w - holeWidth)/4, h/2, z + d/2), size: new THREE.Vector3((w - holeWidth)/2, h, wallThickness) });
-      walls.push({ group: fwTop, pos: new THREE.Vector3(x, holeHeight + (h - holeHeight)/2, z + d/2), size: new THREE.Vector3(holeWidth, h - holeHeight, wallThickness) });
-      walls.push({ group: bwL, pos: new THREE.Vector3(x - w/2 + (w - holeWidth)/4, h/2, z - d/2), size: new THREE.Vector3((w - holeWidth)/2, h, wallThickness) });
-      walls.push({ group: bwR, pos: new THREE.Vector3(x + w/2 - (w - holeWidth)/4, h/2, z - d/2), size: new THREE.Vector3((w - holeWidth)/2, h, wallThickness) });
-      walls.push({ group: bwTop, pos: new THREE.Vector3(x, holeHeight + (h - holeHeight)/2, z - d/2), size: new THREE.Vector3(holeWidth, h - holeHeight, wallThickness) });
-      walls.push({ group: leftWall, pos: new THREE.Vector3(x - w/2, h/2, z), size: new THREE.Vector3(wallThickness, h, d) });
-      walls.push({ group: rightWall, pos: new THREE.Vector3(x + w/2, h/2, z), size: new THREE.Vector3(wallThickness, h, d) });
-
-      lootBoxes.push({ mesh: crate1, pos: new THREE.Vector3(x, 0.6, z), looted: false, isCorpse: false });
-      lootBoxes.push({ mesh: crate2, pos: new THREE.Vector3(x + w/4, 0.6, z + d/4), looted: false, isCorpse: false });
     }
 
     function addTree(x, z) {
@@ -776,93 +647,82 @@
       return walls.some(w => Math.abs(x - w.pos.x) < w.size.x/2 + 1 && Math.abs(z - w.pos.z) < w.size.z/2 + 1);
     }
 
-    // 新增特殊角色
+    // 新增：老师外观
     function createTeacher(x, z) {
       const group = new THREE.Group(); group.position.set(x, 0, z);
+      
       const skinMat = new THREE.MeshStandardMaterial({ color: 0xffccaa, roughness: 0.6 });
-      const clothMat = new THREE.MeshStandardMaterial({ color: 0x2266aa, roughness: 0.7 }); 
+      const clothMat = new THREE.MeshStandardMaterial({ color: 0x2266aa, roughness: 0.7 }); // 蓝色西装
       const pantsMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.8 });
       const hairMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
 
       const torso = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 0.3), clothMat); torso.position.y = 1.0; torso.castShadow = true; group.add(torso);
       const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.3), pantsMat); pelvis.position.y = 0.45; pelvis.castShadow = true; group.add(pelvis);
+      
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), skinMat); head.position.y = 1.65; head.castShadow = true; group.add(head);
       const hair = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.15, 0.42), hairMat); hair.position.set(0, 1.85, 0); group.add(hair);
+      
+      // 拿着教鞭
       const armL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.7, 0.15), clothMat); armL.position.set(-0.38, 1.0, 0); armL.castShadow = true; group.add(armL);
       const armR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.7, 0.15), clothMat); armR.position.set(0.38, 1.0, 0); armR.castShadow = true; group.add(armR);
+      
       const legL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.2), pantsMat); legL.position.set(-0.15, 0.4, 0); legL.castShadow = true; group.add(legL);
       const legR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.2), pantsMat); legR.position.set(0.15, 0.4, 0); legR.castShadow = true; group.add(legR);
-      const pointer = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.8, 0.02), new THREE.MeshStandardMaterial({ color: 0xcccccc })); pointer.position.set(0.45, 1.2, -0.2); pointer.rotation.x = 0.2; group.add(pointer);
+      
+      const pointer = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.8, 0.02), new THREE.MeshStandardMaterial({ color: 0xcccccc })); 
+      pointer.position.set(0.45, 1.2, -0.2); pointer.rotation.x = 0.2; group.add(pointer);
 
       scene.add(group);
-      enemies.push({ mesh: group, pos: group.position, hp: 30, state: 'patrol', patrolTarget: new THREE.Vector3(x + 5, 0, z), lastFire: 0, speed: 5, isDead: false, deathTime: 0, looted: false, type: 'teacher', hasWeapon: false, reward: 0 });
+      // 老师移动速度快，没伤害
+      enemies.push({ 
+        mesh: group, pos: group.position, hp: 30, state: 'patrol', 
+        patrolTarget: new THREE.Vector3(x + 5, 0, z), lastFire: 0, 
+        speed: 5, isDead: false, deathTime: 0, looted: false,
+        type: 'teacher', hasWeapon: false, reward: 0
+      });
     }
 
+    // 新增：奶龙外观
     function createNailong(x, z) {
       const group = new THREE.Group(); group.position.set(x, 0, z);
-      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffaa00, roughness: 0.4, metalness: 0.1 });
+      
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffaa00, roughness: 0.4, metalness: 0.1 }); // 黄色胖龙
       const bellyMat = new THREE.MeshStandardMaterial({ color: 0xffdd88, roughness: 0.4 });
       const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5 });
       const pupilMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
 
+      // 肥胖身体
       const torso = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 16), bodyMat); torso.position.y = 1.0; torso.scale.set(1, 1.2, 1); torso.castShadow = true; group.add(torso);
       const belly = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), bellyMat); belly.position.set(0, 0.95, 0.3); belly.scale.set(0.8, 1, 0.5); group.add(belly);
+      
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), bodyMat); head.position.y = 1.8; head.castShadow = true; group.add(head);
+      
+      // 大眼睛
       const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), eyeMat); eyeL.position.set(-0.15, 1.9, 0.35); group.add(eyeL);
       const pupilL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), pupilMat); pupilL.position.set(-0.15, 1.9, 0.45); group.add(pupilL);
+      
       const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), eyeMat); eyeR.position.set(0.15, 1.9, 0.35); group.add(eyeR);
       const pupilR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), pupilMat); pupilR.position.set(0.15, 1.9, 0.45); group.add(pupilR);
+
+      // 小短手小短腿
       const armL = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), bodyMat); armL.position.set(-0.6, 1.0, 0); armL.castShadow = true; group.add(armL);
       const armR = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), bodyMat); armR.position.set(0.6, 1.0, 0); armR.castShadow = true; group.add(armR);
+      
       const legL = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), bodyMat); legL.position.set(-0.25, 0.3, 0); legL.castShadow = true; group.add(legL);
       const legR = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), bodyMat); legR.position.set(0.25, 0.3, 0); legR.castShadow = true; group.add(legR);
 
       scene.add(group);
-      enemies.push({ mesh: group, pos: group.position, hp: 300, state: 'patrol', patrolTarget: new THREE.Vector3(x + 5, 0, z), lastFire: 0, speed: 2.5, isDead: false, deathTime: 0, looted: false, type: 'nailong', hasWeapon: true, reward: 500, attackRate: 0.4 });
-    }
-
-    function createFlash(x, z) {
-      const group = new THREE.Group(); group.position.set(x, 0, z);
-      const redMat = new THREE.MeshStandardMaterial({ color: 0xcc0000, roughness: 0.5 });
-      const yellowMat = new THREE.MeshStandardMaterial({ color: 0xffdd00, emissive: 0xffaa00, emissiveIntensity: 0.5 });
-      const skinMat = new THREE.MeshStandardMaterial({ color: 0xffccaa });
-
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 0.3), redMat); torso.position.y = 1.0; torso.castShadow = true; group.add(torso);
-      const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.3), redMat); pelvis.position.y = 0.45; pelvis.castShadow = true; group.add(pelvis);
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), skinMat); head.position.y = 1.65; head.castShadow = true; group.add(head);
-      const cowl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.42), redMat); cowl.position.set(0, 1.85, 0); group.add(cowl);
-      const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.05), yellowMat); bolt.position.set(0, 1.0, 0.16); bolt.rotation.z = 0.5; group.add(bolt);
-      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.7, 0.15), redMat); armL.position.set(-0.38, 1.0, 0); armL.castShadow = true; group.add(armL);
-      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.7, 0.15), redMat); armR.position.set(0.38, 1.0, 0); armR.castShadow = true; group.add(armR);
-      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.2), redMat); legL.position.set(-0.15, 0.4, 0); legL.castShadow = true; group.add(legL);
-      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.2), redMat); legR.position.set(0.15, 0.4, 0); legR.castShadow = true; group.add(legR);
-
-      scene.add(group);
-      enemies.push({ mesh: group, pos: group.position, hp: 200, state: 'patrol', patrolTarget: new THREE.Vector3(x + 5, 0, z), lastFire: 0, speed: 12, isDead: false, deathTime: 0, looted: false, type: 'flash', hasWeapon: true, reward: 10000, attackRate: 3.0 });
-    }
-
-    function createEnemy(x, z) {
-      const group = new THREE.Group(); group.position.set(x, 0, z);
-      const darkMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 });
-      const armorMat = new THREE.MeshStandardMaterial({ color: 0x444444, roughness: 0.6, metalness: 0.3 });
-      const visorMat = new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 2.0 });
-
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.0, 0.4), armorMat); torso.position.y = 1.0; torso.castShadow = true; group.add(torso);
-      const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.35), darkMat); pelvis.position.y = 0.4; pelvis.castShadow = true; group.add(pelvis);
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), darkMat); head.position.y = 1.7; head.castShadow = true; group.add(head);
-      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.05), visorMat); visor.position.set(0, 1.7, 0.22); group.add(visor);
-      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.2), darkMat); armL.position.set(-0.45, 1.0, 0); armL.castShadow = true; group.add(armL);
-      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.2), darkMat); armR.position.set(0.45, 1.0, 0); armR.castShadow = true; group.add(armR);
-      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.9, 0.25), darkMat); legL.position.set(-0.2, 0.45, 0); legL.castShadow = true; group.add(legL);
-      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.9, 0.25), darkMat); legR.position.set(0.2, 0.45, 0); legR.castShadow = true; group.add(legR);
-      const weapon = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.8), new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.8 })); weapon.position.set(0.4, 1.1, -0.4); weapon.rotation.x = 0.2; group.add(weapon);
-
-      scene.add(group);
-      enemies.push({ mesh: group, pos: group.position, hp: 50, state: 'patrol', patrolTarget: new THREE.Vector3(x + 5, 0, z), lastFire: 0, speed: 2, isDead: false, deathTime: 0, looted: false, type: 'normal', hasWeapon: true, reward: 100 });
+      // 奶龙：血厚，攻速快，击杀得500
+      enemies.push({ 
+        mesh: group, pos: group.position, hp: 300, state: 'patrol', 
+        patrolTarget: new THREE.Vector3(x + 5, 0, z), lastFire: 0, 
+        speed: 2.5, isDead: false, deathTime: 0, looted: false,
+        type: 'nailong', hasWeapon: true, reward: 500, attackRate: 0.4
+      });
     }
 
     function spawnRandomEntities() {
-      if (currentMap !== 'bunker' && currentMap !== 'lab' && currentMap !== 'factory' && currentMap !== 'canyon' && currentMap !== 'airport' && currentMap !== 'frog_town') {
+      if (currentMap !== 'bunker' && currentMap !== 'lab' && currentMap !== 'factory' && currentMap !== 'canyon') {
         for(let i=0; i<40; i++) {
           const x = (Math.random() - 0.5) * 200; const z = (Math.random() - 0.5) * 200;
           if (Math.hypot(x, z) > 15 && !isInsideBuilding(x, z)) addTree(x, z);
@@ -876,6 +736,7 @@
         const tooClose = lootBoxes.some(b => b.isCorpse === false && Math.hypot(b.pos.x - x, b.pos.z - z) < 10);
         if (tooClose) { attemptsBox++; continue; }
         const group = new THREE.Group(); group.position.set(x, 0, z);
+        // 优化箱子外观
         const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.8, roughness: 0.3 }));
         box.position.y = 0.75; box.castShadow = true; box.receiveShadow = true; group.add(box);
         const edges = new THREE.EdgesGeometry(box.geometry);
@@ -886,6 +747,7 @@
         spawnedBox++;
       }
       if (currentMap !== 'range') {
+        // 普通敌人
         const enemyCount = Math.floor(Math.random() * 13) + 8;
         let spawnedEnemy = 0; let attemptsEnemy = 0;
         while (spawnedEnemy < enemyCount && attemptsEnemy < 500) {
@@ -895,27 +757,24 @@
           spawnedEnemy++;
         }
         
-        if (['airport', 'canyon', 'lab', 'factory', 'frog_town'].includes(currentMap)) {
+        // 检查是否是需要添加特殊角色的地图
+        if (['airport', 'canyon', 'lab', 'factory'].includes(currentMap)) {
+          // 老师：0~10个
           const teacherCount = Math.floor(Math.random() * 11);
           for (let i = 0; i < teacherCount; i++) {
-            const x = (Math.random() - 0.5) * 180; const z = (Math.random() - 0.5) * 180;
+            const x = (Math.random() - 0.5) * 180;
+            const z = (Math.random() - 0.5) * 180;
             if (Math.hypot(x, z) < 15 || isInsideBuilding(x, z)) continue;
             createTeacher(x, z);
           }
+
+          // 奶龙：0~5个
           const nailongCount = Math.floor(Math.random() * 6);
           for (let i = 0; i < nailongCount; i++) {
-            const x = (Math.random() - 0.5) * 180; const z = (Math.random() - 0.5) * 180;
+            const x = (Math.random() - 0.5) * 180;
+            const z = (Math.random() - 0.5) * 180;
             if (Math.hypot(x, z) < 15 || isInsideBuilding(x, z)) continue;
             createNailong(x, z);
-          }
-        }
-        
-        if (currentMap === 'airport') {
-          const flashCount = Math.floor(Math.random() * 2) + 1;
-          for (let i = 0; i < flashCount; i++) {
-            const x = (Math.random() - 0.5) * 180; const z = (Math.random() - 0.5) * 180;
-            if (Math.hypot(x, z) < 15 || isInsideBuilding(x, z)) continue;
-            createFlash(x, z);
           }
         }
       } else {
@@ -934,11 +793,7 @@
     function loadMap(mapType) {
       clearMap();
       player.pos.set(0, 1.7, 0); player.hp = 100; stamina = 100; isProne = false;
-      
-      // 加载大厅配置
-      if (lobbyEquipped.armor) playerArmor = lobbyEquipped.armor === 'eqHeavyArmor' ? 80 : (lobbyEquipped.armor === 'eqSoftArmor' ? 40 : 50);
-      else playerArmor = 0;
-      
+      playerArmor = lobbyEquipped.armor ? 50 : 0; 
       playerHelmet = lobbyEquipped.helmet;
       currentWeapon = lobbyEquipped.weapon;
       playerMedkits = lobbyEquipped.medkit ? 1 : 0;
@@ -961,8 +816,7 @@
         dirLight.position.set(80, 100, 40); dirLight.color.setHex(0xffffee); dirLight.intensity = 3.0;
         ground.material.color.setHex(0x335533); 
         sunMesh.position.set(150, 150, 60); sunMesh.material.color.setHex(0xffffff); sunMesh.visible = true;
-        addSolidBuilding(-40, -40, 20, 8, 15, 0x5a6a7a); 
-        addHouseWithDoor(50, 20, 15, 5, 30, 0x4a5a6a);
+        addBuilding(-40, -40, 20, 8, 15, 0x5a6a7a); addBuilding(50, 20, 15, 5, 30, 0x4a5a6a);
         createExtractZone(-90, -90, 6);
       } else if (mapType === 'bunker') {
         scene.background = new THREE.Color(0x334455); 
@@ -971,8 +825,7 @@
         dirLight.position.set(20, 80, 20); dirLight.color.setHex(0x88aaff); dirLight.intensity = 1.5; 
         ground.material.color.setHex(0x3a3a45); 
         sunMesh.position.set(-50, 80, -50); sunMesh.material.color.setHex(0xaaccff); sunMesh.visible = true;
-        addSolidBuilding(-30, 0, 10, 15, 40, 0x353545); 
-        addSolidBuilding(30, 0, 10, 15, 40, 0x353545);
+        addBuilding(-30, 0, 10, 15, 40, 0x353545, 0x00aaff); addBuilding(30, 0, 10, 15, 40, 0x353545, 0x00aaff);
         createExtractZone(0, 80, 6);
         spotLight1.position.set(-20, 30, 20); spotLight1.target.position.set(-20, 0, 20); spotLight1.intensity = 2;
         spotLight2.position.set(20, 30, -20); spotLight2.target.position.set(20, 0, -20); spotLight2.intensity = 2;
@@ -984,12 +837,9 @@
         dirLight.position.set(30, 100, 10); dirLight.color.setHex(0xffffff); dirLight.intensity = 2.5;
         ground.material.color.setHex(0x2a2a2a); 
         sunMesh.position.set(100, 150, 50); sunMesh.material.color.setHex(0xffffff); sunMesh.visible = true;
-        addHouseWithDoor(-50, -50, 20, 20, 20, 0x5a6a7a); 
-        addBigHouse(50, -50, 25, 30, 25, 0x4a5a6a);
-        addHouseWithDoor(-50, 50, 30, 15, 30, 0x6a7a8a); 
-        addSolidBuilding(50, 50, 20, 25, 20, 0x5a6a7a);
-        addSolidBuilding(0, -70, 40, 15, 15, 0x4a5a6a); 
-        addSolidBuilding(0, 70, 40, 15, 15, 0x4a5a6a);
+        addBuilding(-50, -50, 20, 40, 20, 0x5a6a7a); addBuilding(50, -50, 25, 60, 25, 0x4a5a6a);
+        addBuilding(-50, 50, 30, 30, 30, 0x6a7a8a); addBuilding(50, 50, 20, 50, 20, 0x5a6a7a);
+        addBuilding(0, -70, 40, 20, 15, 0x4a5a6a); addBuilding(0, 70, 40, 20, 15, 0x4a5a6a);
         createExtractZone(0, 100, 8);
       } else if (mapType === 'lab') {
         scene.background = new THREE.Color(0x2a4a4a); 
@@ -998,12 +848,9 @@
         dirLight.position.set(0, 100, 0); dirLight.color.setHex(0xccffee); dirLight.intensity = 2.0;
         ground.material.color.setHex(0x1a2a2a); 
         sunMesh.visible = false;
-        addHouseWithDoor(-30, -30, 15, 6, 15, 0x445555); 
-        addHouseWithDoor(30, -30, 15, 6, 15, 0x445555);
-        addHouseWithDoor(-30, 30, 15, 6, 15, 0x445555); 
-        addHouseWithDoor(30, 30, 15, 6, 15, 0x445555);
-        addSolidBuilding(0, -40, 20, 8, 10, 0x334444); 
-        addSolidBuilding(0, 40, 20, 8, 10, 0x334444);
+        addBuilding(-30, -30, 15, 6, 15, 0x445555, 0x00ffcc); addBuilding(30, -30, 15, 6, 15, 0x445555, 0x00ffcc);
+        addBuilding(-30, 30, 15, 6, 15, 0x445555, 0x00ffcc); addBuilding(30, 30, 15, 6, 15, 0x445555, 0x00ffcc);
+        addBuilding(0, -40, 20, 8, 10, 0x334444, 0x00ffcc); addBuilding(0, 40, 20, 8, 10, 0x334444, 0x00ffcc);
         createExtractZone(0, 80, 6);
       } else if (mapType === 'dam') {
         scene.background = new THREE.Color(0x4a6a8a); 
@@ -1012,9 +859,9 @@
         dirLight.position.set(-50, 80, 50); dirLight.color.setHex(0xffffee); dirLight.intensity = 2.5;
         ground.material.color.setHex(0x334455); 
         sunMesh.position.set(-100, 150, 100); sunMesh.material.color.setHex(0xffffff); sunMesh.visible = true;
-        addSolidBuilding(0, -80, 100, 20, 10, 0x555566);
-        addSolidBuilding(-40, 0, 10, 15, 80, 0x444455);
-        addSolidBuilding(40, 0, 10, 15, 80, 0x444455);
+        addBuilding(0, -80, 100, 30, 10, 0x555566);
+        addBuilding(-40, 0, 10, 20, 80, 0x444455);
+        addBuilding(40, 0, 10, 20, 80, 0x444455);
         createExtractZone(0, 100, 8);
       } else if (mapType === 'range') {
         scene.background = new THREE.Color(0x6a5a4a); 
@@ -1023,8 +870,8 @@
         dirLight.position.set(50, 80, 50); dirLight.color.setHex(0xffccaa); dirLight.intensity = 2.5;
         ground.material.color.setHex(0x443322); 
         sunMesh.position.set(100, 100, 100); sunMesh.material.color.setHex(0xffccaa); sunMesh.visible = true;
-        addSolidBuilding(-20, -20, 8, 3, 8, 0x665544);
-        addSolidBuilding(20, 20, 8, 3, 8, 0x665544);
+        addBuilding(-20, -20, 8, 3, 8, 0x665544);
+        addBuilding(20, 20, 8, 3, 8, 0x665544);
         createExtractZone(0, 50, 5);
       } else if (mapType === 'airport') {
         scene.background = new THREE.Color(0x7a8a99); 
@@ -1033,10 +880,11 @@
         dirLight.position.set(50, 100, -50); dirLight.color.setHex(0xffffee); dirLight.intensity = 2.8;
         ground.material.color.setHex(0x444444); 
         sunMesh.position.set(100, 150, -100); sunMesh.material.color.setHex(0xffffff); sunMesh.visible = true;
-        addBigHouse(-60, 0, 40, 15, 80, 0x556677);
-        addSolidBuilding(60, -40, 30, 12, 40, 0x445566);
-        addSolidBuilding(60, 40, 30, 12, 40, 0x445566);
-        addHouseWithDoor(0, 80, 80, 25, 20, 0x667788); 
+        
+        addBuilding(-60, 0, 40, 15, 80, 0x556677);
+        addBuilding(60, -40, 30, 12, 40, 0x445566);
+        addBuilding(60, 40, 30, 12, 40, 0x445566);
+        addBuilding(0, 80, 80, 25, 20, 0x667788); 
         createExtractZone(0, -100, 8);
       } else if (mapType === 'factory') {
         scene.background = new THREE.Color(0x6a5a4a); 
@@ -1045,11 +893,12 @@
         dirLight.position.set(-50, 80, 20); dirLight.color.setHex(0xffddaa); dirLight.intensity = 2.0;
         ground.material.color.setHex(0x2a2015); 
         sunMesh.position.set(-100, 100, 50); sunMesh.material.color.setHex(0xffbb88); sunMesh.visible = true;
-        addBigHouse(-40, -40, 30, 10, 30, 0x4a3a2a);
-        addBigHouse(40, 40, 30, 10, 30, 0x4a3a2a);
-        addHouseWithDoor(0, 30, 20, 6, 20, 0x3a2a1a);
-        addSolidBuilding(-60, 50, 15, 4, 40, 0x3a2a1a);
-        addSolidBuilding(60, -50, 40, 8, 15, 0x3a2a1a);
+        
+        addBuilding(-40, -40, 30, 10, 30, 0x4a3a2a, 0xff4400);
+        addBuilding(40, 40, 30, 10, 30, 0x4a3a2a, 0xff4400);
+        addBuilding(0, 30, 20, 6, 20, 0x3a2a1a);
+        addBuilding(-60, 50, 15, 4, 40, 0x3a2a1a);
+        addBuilding(60, -50, 40, 8, 15, 0x3a2a1a);
         createExtractZone(-80, -80, 6);
       } else if (mapType === 'canyon') {
         scene.background = new THREE.Color(0x5a2a2a);
@@ -1058,37 +907,17 @@
         dirLight.position.set(0, 100, -80); dirLight.color.setHex(0xffccaa); dirLight.intensity = 2.5;
         ground.material.color.setHex(0x3a1515); 
         sunMesh.position.set(0, 120, -150); sunMesh.material.color.setHex(0xff8866); sunMesh.visible = true;
-        addSolidBuilding(-40, -40, 25, 10, 25, 0x6a3a3a);
-        addSolidBuilding(40, -40, 25, 12, 25, 0x6a3a3a);
-        addHouseWithDoor(-40, 40, 25, 8, 25, 0x6a3a3a);
-        addHouseWithDoor(40, 40, 25, 10, 25, 0x6a3a3a);
-        addBigHouse(0, -60, 60, 15, 10, 0x5a2a2a);
-        addBigHouse(0, 60, 60, 15, 10, 0x5a2a2a);
-        addSolidBuilding(-60, 0, 10, 15, 60, 0x5a2a2a);
-        addSolidBuilding(60, 0, 10, 15, 60, 0x5a2a2a);
+        
+        addBuilding(-40, -40, 25, 15, 25, 0x6a3a3a, 0xaa2222);
+        addBuilding(40, -40, 25, 20, 25, 0x6a3a3a, 0xaa2222);
+        addBuilding(-40, 40, 25, 12, 25, 0x6a3a3a, 0xaa2222);
+        addBuilding(40, 40, 25, 18, 25, 0x6a3a3a, 0xaa2222);
+        addBuilding(0, -60, 60, 25, 10, 0x5a2a2a, 0xaa2222);
+        addBuilding(0, 60, 60, 25, 10, 0x5a2a2a, 0xaa2222);
+        addBuilding(-60, 0, 10, 25, 60, 0x5a2a2a, 0xaa2222);
+        addBuilding(60, 0, 10, 25, 60, 0x5a2a2a, 0xaa2222);
+        
         createExtractZone(0, -80, 6);
-      } else if (mapType === 'frog_town') {
-        scene.background = new THREE.Color(0x88aacc); 
-        scene.fog = new THREE.Fog(0x88aacc, 60, 200);
-        hemiLight.color.setHex(0xffeedd); hemiLight.groundColor.setHex(0x335533); hemiLight.intensity = 1.2;
-        dirLight.position.set(50, 100, 50); dirLight.color.setHex(0xffffff); dirLight.intensity = 3.0;
-        ground.material.color.setHex(0x4a8a4a); 
-        sunMesh.position.set(100, 150, 100); sunMesh.material.color.setHex(0xffffff); sunMesh.visible = true;
-        
-        addSolidBuilding(-60, -60, 15, 10, 15, 0x887766);
-        addSolidBuilding(60, -60, 15, 10, 15, 0x887766);
-        addSolidBuilding(-60, 60, 15, 10, 15, 0x887766);
-        addSolidBuilding(60, 60, 15, 10, 15, 0x887766);
-        
-        addHouseWithDoor(0, -50, 20, 8, 20, 0xaaccdd);
-        addHouseWithDoor(0, 50, 20, 8, 20, 0xaaccdd);
-        addHouseWithDoor(-50, 0, 20, 8, 20, 0xaaccdd);
-        addHouseWithDoor(50, 0, 20, 8, 20, 0xaaccdd);
-        
-        addBigHouse(-40, -40, 30, 12, 30, 0xbbccaa);
-        addBigHouse(40, 40, 30, 12, 30, 0xbbccaa);
-        
-        createExtractZone(0, 100, 8);
       }
       
       spawnRandomEntities();
@@ -1101,6 +930,37 @@
       mesh.position.copy(extractZone.pos); mesh.position.y = 0.1; scene.add(mesh); extractMesh = mesh;
     }
 
+    function createEnemy(x, z) {
+      const group = new THREE.Group(); group.position.set(x, 0, z);
+      
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 });
+      const armorMat = new THREE.MeshStandardMaterial({ color: 0x444444, roughness: 0.6, metalness: 0.3 });
+      const visorMat = new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 2.0 });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.0, 0.4), armorMat); torso.position.y = 1.0; torso.castShadow = true; group.add(torso);
+      const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.35), darkMat); pelvis.position.y = 0.4; pelvis.castShadow = true; group.add(pelvis);
+      
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), darkMat); head.position.y = 1.7; head.castShadow = true; group.add(head);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.05), visorMat); visor.position.set(0, 1.7, 0.22); group.add(visor);
+      
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.2), darkMat); armL.position.set(-0.45, 1.0, 0); armL.castShadow = true; group.add(armL);
+      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.2), darkMat); armR.position.set(0.45, 1.0, 0); armR.castShadow = true; group.add(armR);
+      
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.9, 0.25), darkMat); legL.position.set(-0.2, 0.45, 0); legL.castShadow = true; group.add(legL);
+      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.9, 0.25), darkMat); legR.position.set(0.2, 0.45, 0); legR.castShadow = true; group.add(legR);
+      
+      const weapon = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.8), new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.8 })); 
+      weapon.position.set(0.4, 1.1, -0.4); weapon.rotation.x = 0.2; group.add(weapon);
+
+      scene.add(group);
+      enemies.push({ 
+        mesh: group, pos: group.position, hp: 50, state: 'patrol', 
+        patrolTarget: new THREE.Vector3(x + 5, 0, z), lastFire: 0, 
+        speed: 2, isDead: false, deathTime: 0, looted: false,
+        type: 'normal', hasWeapon: true, reward: 100
+      });
+    }
+
     // ============ 玩家状态与输入 ============
     const player = { pos: new THREE.Vector3(0, 1.7, 0), vel: new THREE.Vector3(), yaw: 0, pitch: 0, hp: 100, ammo: 0, onGround: true, speed: 6, jumpForce: 7 };
     const keys = {};
@@ -1110,132 +970,19 @@
 
     let damageVignetteTimeout = null;
     let searchProgress = 0, isSearching = false;
-    let nearbyDoor = null; 
 
-    // ============ 弹道与子弹逻辑 ============
-    function shoot() {
-      if (isReloading || gameState !== 'playing' || player.ammo <= 0 || isSearching) return;
-      const now = performance.now() / 1000;
-      if (now - lastShot < weaponStats.fireRate) return;
-      lastShot = now; player.ammo--; updateHUD();
+    // ============ 射击与弹道 ============
+    const raycaster = new THREE.Raycaster(); const losRaycaster = new THREE.Raycaster(); let lastShot = 0;
 
-      playShootSound(weaponStats.type);
-
-      // 动态准星扩散
-      const crosshairEl = document.getElementById('crosshair');
-      crosshairEl.style.transform = 'translate(-50%, -50%) scale(2)';
-      setTimeout(() => { crosshairEl.style.transform = `translate(-50%, -50%) scale(${isAiming ? 0.8 : 1})`; }, 100);
-
-      // 枪口后坐力 & 枪火
-      if (isFirstPerson) {
-        fpWeaponGroup.position.z = fpWeaponBasePos.z + (weaponStats.type === 'shotgun' ? 0.3 : 0.15);
-        fpWeaponGroup.rotation.x = (weaponStats.type === 'shotgun' ? 0.3 : 0.15);
-        setTimeout(() => { 
-          fpWeaponGroup.position.z = isAiming ? fpWeaponAimPos.z : fpWeaponBasePos.z; 
-          fpWeaponGroup.rotation.x = 0; 
-        }, 50);
-        
-        muzzleFlash.visible = true;
-        muzzleFlash.scale.set(1, 1, 1);
-        setTimeout(() => { muzzleFlash.visible = false; }, 30);
-      }
-
-      muzzleLight.position.copy(camera.position).add(new THREE.Vector3(0, -0.2, -1).applyQuaternion(camera.quaternion));
-      muzzleLight.intensity = 3; setTimeout(() => muzzleLight.intensity = 0, 50);
-
-      const spread = weaponStats.type === 'shotgun' ? 0.1 : 0.02; 
-      const pelletCount = weaponStats.type === 'shotgun' ? 5 : 1;
-      
-      const startPos = camera.position.clone().add(new THREE.Vector3(0.2, -0.2, -0.5).applyQuaternion(camera.quaternion));
-
-      for (let p = 0; p < pelletCount; p++) {
-        // 生成物理子弹
-        const bulletGeo = new THREE.SphereGeometry(0.03, 4, 4);
-        const bulletMat = new THREE.MeshBasicMaterial({ color: 0xffdd00 });
-        const bulletMesh = new THREE.Mesh(bulletGeo, bulletMat);
-        bulletMesh.position.copy(startPos);
-        
-        // 计算子弹飞行方向 (根据准星偏移扩散)
-        const offsetX = (Math.random() - 0.5) * spread;
-        const offsetY = (Math.random() - 0.5) * spread;
-        const dir = new THREE.Vector3(offsetX, offsetY, -1).applyQuaternion(camera.quaternion).normalize();
-        
-        // 子弹速度 (决定飞行快慢)
-        const speed = 200; // 200米/秒
-        const vel = dir.multiplyScalar(speed);
-        
-        scene.add(bulletMesh);
-        activeBullets.push({ 
-          mesh: bulletMesh, 
-          pos: bulletMesh.position, 
-          vel, 
-          life: 2.0, // 存活2秒
-          damage: weaponStats.damage / pelletCount,
-          type: weaponStats.type
-        });
-      }
-
-      // 抛壳
-      const shell = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.05), new THREE.MeshStandardMaterial({ color: 0xffd700 }));
-      shell.position.copy(camera.position).add(new THREE.Vector3(0.2, -0.1, -0.3).applyQuaternion(camera.quaternion));
-      const shellVel = new THREE.Vector3(1, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar(3);
-      scene.add(shell);
-      particles.push({ mesh: shell, life: 1.0, vel: shellVel });
-    }
-
-    function updateBullets(dt) {
-      const wallMeshes = walls.map(w => w.group.children ? w.group.children[0] : w.group); 
-      const allTargets = [...enemies.filter(e => !e.isDead).map(e => e.mesh), ...wallMeshes];
-      
-      for (let i = activeBullets.length - 1; i >= 0; i--) {
-        const b = activeBullets[i];
-        b.life -= dt;
-        
-        // 移动子弹
-        const step = b.vel.clone().multiplyScalar(dt);
-        b.pos.add(step);
-        
-        // 碰撞检测 (使用射线检测本帧内的移动路径)
-        if (allTargets.length > 0) {
-          const ray = new THREE.Raycaster(b.pos.clone().sub(step), b.vel.clone().normalize());
-          ray.far = step.length();
-          const hits = ray.intersectObjects(allTargets, true);
-          
-          if (hits.length > 0) {
-            const hit = hits[0];
-            let hitEnemy = null;
-            for (const e of enemies) {
-              if (e.mesh === hit.object || e.mesh.children.includes(hit.object)) { hitEnemy = e; break; }
-            }
-            
-            if (hitEnemy && !hitEnemy.isDead) {
-              hitEnemy.hp -= b.damage;
-              createHitParticles(hit.point);
-              if (hitEnemy.hp <= 0) {
-                hitEnemy.isDead = true; hitEnemy.deathTime = 0;
-                wallet += hitEnemy.reward;
-                let enemyName = hitEnemy.type === 'nailong' ? '奶龙' : (hitEnemy.type === 'teacher' ? '老师' : (hitEnemy.type === 'flash' ? '闪电侠' : '敌人'));
-                showMessage(`击杀 ${enemyName}！+$${hitEnemy.reward}`);
-                document.getElementById('menuWallet').textContent = wallet;
-              }
-            } else {
-              // 打中墙壁
-              createHitParticles(hit.point);
-            }
-            
-            // 子弹销毁
-            scene.remove(b.mesh);
-            activeBullets.splice(i, 1);
-            continue;
-          }
-        }
-        
-        // 超时销毁
-        if (b.life <= 0) {
-          scene.remove(b.mesh);
-          activeBullets.splice(i, 1);
-        }
-      }
+    function createTracer(startPos, endPos, color = 0xffdd00) {
+      const distance = startPos.distanceTo(endPos);
+      const cylinderGeo = new THREE.CylinderGeometry(0.02, 0.02, distance, 4);
+      const cylinderMat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 1 });
+      const tracerMesh = new THREE.Mesh(cylinderGeo, cylinderMat);
+      tracerMesh.position.copy(startPos).lerp(endPos, 0.5);
+      tracerMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), endPos.clone().sub(startPos).normalize());
+      scene.add(tracerMesh);
+      tracers.push({ mesh: tracerMesh, life: 0.1 }); 
     }
 
     function createHitParticles(pos) {
@@ -1302,8 +1049,7 @@
           if (enemy.hp <= 0) {
             enemy.isDead = true; enemy.deathTime = 0;
             wallet += enemy.reward;
-            let enemyName = enemy.type === 'nailong' ? '奶龙' : (enemy.type === 'teacher' ? '老师' : (enemy.type === 'flash' ? '闪电侠' : '敌人'));
-            showMessage(`手雷击杀 ${enemyName}！+$${enemy.reward}`);
+            showMessage(`手雷击杀 ${enemy.type === 'nailong' ? '奶龙' : (enemy.type === 'teacher' ? '老师' : '敌人')}！+$${enemy.reward}`);
             document.getElementById('menuWallet').textContent = wallet;
           }
         }
@@ -1315,13 +1061,72 @@
       }
     }
 
+    function shoot() {
+      if (isReloading || gameState !== 'playing' || player.ammo <= 0 || isSearching) return;
+      const now = performance.now() / 1000;
+      if (now - lastShot < weaponStats.fireRate) return;
+      lastShot = now; player.ammo--; updateHUD();
+
+      playShootSound(weaponStats.type);
+
+      const crosshairEl = document.getElementById('crosshair');
+      crosshairEl.style.transform = 'translate(-50%, -50%) scale(2)';
+      setTimeout(() => { crosshairEl.style.transform = `translate(-50%, -50%) scale(${isAiming ? 0.8 : 1})`; }, 100);
+
+      if (isFirstPerson) {
+        fpWeaponGroup.position.z = fpWeaponBasePos.z + (weaponStats.type === 'shotgun' ? 0.3 : 0.15);
+        fpWeaponGroup.rotation.x = (weaponStats.type === 'shotgun' ? 0.3 : 0.15);
+        setTimeout(() => { 
+          fpWeaponGroup.position.z = isAiming ? fpWeaponAimPos.z : fpWeaponBasePos.z; 
+          fpWeaponGroup.rotation.x = 0; 
+        }, 50);
+      }
+
+      muzzleLight.position.copy(camera.position).add(new THREE.Vector3(0, -0.2, -1).applyQuaternion(camera.quaternion));
+      muzzleLight.intensity = 3; setTimeout(() => muzzleLight.intensity = 0, 50);
+
+      const spread = weaponStats.type === 'shotgun' ? 0.1 : 0.02; 
+      const pelletCount = weaponStats.type === 'shotgun' ? 5 : 1;
+
+      for (let p = 0; p < pelletCount; p++) {
+        const offsetX = (Math.random() - 0.5) * spread;
+        const offsetY = (Math.random() - 0.5) * spread;
+        
+        raycaster.setFromCamera(new THREE.Vector2(offsetX, offsetY), camera);
+        const wallMeshes = walls.map(w => w.group.children[0]); 
+        const targets = [...enemies.map(e => e.mesh), ...wallMeshes];
+        const hits = raycaster.intersectObjects(targets, true);
+        
+        let hitPoint = raycaster.ray.origin.clone().add(raycaster.ray.direction.clone().multiplyScalar(100));
+        
+        if (hits.length > 0) {
+          const hitObj = hits[0].object; hitPoint = hits[0].point;
+          let hitEnemy = null;
+          for (const e of enemies) { if (e.mesh === hitObj || e.mesh.children.includes(hitObj)) { hitEnemy = e; break; } }
+          if (hitEnemy && !hitEnemy.isDead) {
+            hitEnemy.hp -= (weaponStats.damage / pelletCount); shakeIntensity = 0.1;
+            createHitParticles(hitPoint);
+            if (hitEnemy.hp <= 0) { 
+              hitEnemy.isDead = true; hitEnemy.deathTime = 0; 
+              wallet += hitEnemy.reward; 
+              showMessage(`击杀 ${hitEnemy.type === 'nailong' ? '奶龙' : (hitEnemy.type === 'teacher' ? '老师' : '敌人')}！+$${hitEnemy.reward}`);
+              document.getElementById('menuWallet').textContent = wallet;
+            }
+          }
+        }
+
+        const startPos = camera.position.clone().add(new THREE.Vector3(0.2, -0.2, -0.5).applyQuaternion(camera.quaternion));
+        createTracer(startPos, hitPoint, 0xffdd00);
+      }
+    }
+
     function enemyCanSeePlayer(enemy) {
       const eyePos = enemy.pos.clone(); eyePos.y = 1.7;
       const playerEye = player.pos.clone();
       const dir = playerEye.clone().sub(eyePos).normalize();
       losRaycaster.set(eyePos, dir);
       losRaycaster.far = eyePos.distanceTo(playerEye) - 0.2;
-      const wallMeshes = walls.map(w => w.group.children ? w.group.children[0] : w.group);
+      const wallMeshes = walls.map(w => w.group.children[0]);
       return losRaycaster.intersectObjects(wallMeshes).length === 0;
     }
 
@@ -1389,9 +1194,9 @@
 
     window.dragLobbyEquip = function(e, slotType) {
       if (slotType === 'helmet' && lobbyEquipped.helmet) {
-        e.dataTransfer.setData('text/plain', lobbyEquipped.helmet); lobbyDraggedIndex = -2; 
+        e.dataTransfer.setData('text/plain', 'eqHelmet'); lobbyDraggedIndex = -2; 
       } else if (slotType === 'armor' && lobbyEquipped.armor) {
-        e.dataTransfer.setData('text/plain', lobbyEquipped.armor); lobbyDraggedIndex = -2;
+        e.dataTransfer.setData('text/plain', 'eqArmor'); lobbyDraggedIndex = -2;
       } else if (slotType === 'weapon' && lobbyEquipped.weapon) {
         let type = 'eqRifle';
         if (lobbyEquipped.weapon === 'sniper') type = 'eqRifleSniper';
@@ -1404,7 +1209,7 @@
       } else if (slotType === 'medkit' && lobbyEquipped.medkit) {
         e.dataTransfer.setData('text/plain', 'medkit'); lobbyDraggedIndex = -2;
       } else if (slotType === 'grenade' && lobbyEquipped.grenade) {
-        e.dataTransfer.setData('text/plain', lobbyEquipped.grenade); lobbyDraggedIndex = -2;
+        e.dataTransfer.setData('text/plain', 'grenade'); lobbyDraggedIndex = -2;
       } else { e.preventDefault(); }
     };
 
@@ -1419,16 +1224,16 @@
         if (slotType === 'helmet' && data.type === 'eq-helmet') {
           if (lobbyEquipped.helmet) { 
             let emptyIdx = stash.indexOf(null);
-            if (emptyIdx !== -1) stash[emptyIdx] = lobbyEquipped.helmet; else { showMessage('仓库已满！'); return; }
+            if (emptyIdx !== -1) stash[emptyIdx] = 'eqHelmet'; else { showMessage('仓库已满！'); return; }
           }
-          lobbyEquipped.helmet = itemType; stash[lobbyDraggedIndex] = null;
+          lobbyEquipped.helmet = true; stash[lobbyDraggedIndex] = null;
         } 
         else if (slotType === 'armor' && data.type === 'eq-armor') {
           if (lobbyEquipped.armor) { 
             let emptyIdx = stash.indexOf(null);
-            if (emptyIdx !== -1) stash[emptyIdx] = lobbyEquipped.armor; else { showMessage('仓库已满！'); return; }
+            if (emptyIdx !== -1) stash[emptyIdx] = 'eqArmor'; else { showMessage('仓库已满！'); return; }
           }
-          lobbyEquipped.armor = itemType; stash[lobbyDraggedIndex] = null;
+          lobbyEquipped.armor = true; stash[lobbyDraggedIndex] = null;
         }
         else if (slotType === 'weapon' && data.type === 'eq-weapon') {
           if (lobbyEquipped.weapon) {
@@ -1463,9 +1268,9 @@
         else if (slotType === 'grenade' && data.type === 'grenade') {
           if (lobbyEquipped.grenade) {
             let emptyIdx = stash.indexOf(null);
-            if (emptyIdx !== -1) stash[emptyIdx] = lobbyEquipped.grenade; else { showMessage('仓库已满！'); return; }
+            if (emptyIdx !== -1) stash[emptyIdx] = 'grenade'; else { showMessage('仓库已满！'); return; }
           }
-          lobbyEquipped.grenade = itemType; stash[lobbyDraggedIndex] = null;
+          lobbyEquipped.grenade = true; stash[lobbyDraggedIndex] = null;
         }
         else { showMessage('物品类型不匹配'); return; }
       } else if (lobbyDraggedIndex === -2) {
@@ -1487,10 +1292,10 @@
       if (lobbyDraggedIndex === -2) {
         const itemType = e.dataTransfer.getData('text/plain');
         stash[targetIndex] = itemType;
-        if (itemType.startsWith('eqHelmet') || LOOT_TYPES[itemType].type === 'eq-helmet') lobbyEquipped.helmet = null;
-        else if (itemType.startsWith('eqArmor') || LOOT_TYPES[itemType].type === 'eq-armor') lobbyEquipped.armor = null;
+        if (itemType === 'eqHelmet') lobbyEquipped.helmet = false;
+        else if (itemType === 'eqArmor') lobbyEquipped.armor = false;
         else if (itemType === 'medkit') lobbyEquipped.medkit = false;
-        else if (LOOT_TYPES[itemType].type === 'grenade') lobbyEquipped.grenade = null;
+        else if (itemType === 'grenade') lobbyEquipped.grenade = false;
         else lobbyEquipped.weapon = null;
         lobbyDraggedIndex = -1; updateMenuUI(); return;
       }
@@ -1526,15 +1331,15 @@
     function updateMenuUI() {
       document.getElementById('menuWallet').textContent = wallet;
       
-      document.getElementById('lobbyHelmetTxt').textContent = lobbyEquipped.helmet ? LOOT_TYPES[lobbyEquipped.helmet].name : '未装备';
+      document.getElementById('lobbyHelmetTxt').textContent = lobbyEquipped.helmet ? '已装备' : '未装备';
       document.getElementById('lobbyHelmetTxt').style.color = lobbyEquipped.helmet ? '#66ccff' : '#888';
-      document.getElementById('lobbyArmorTxt').textContent = lobbyEquipped.armor ? LOOT_TYPES[lobbyEquipped.armor].name : '未装备';
+      document.getElementById('lobbyArmorTxt').textContent = lobbyEquipped.armor ? '已装备' : '未装备';
       document.getElementById('lobbyArmorTxt').style.color = lobbyEquipped.armor ? '#66ccff' : '#888';
       
       let wName = '未装备';
-      if (lobbyEquipped.weapon) wName = weaponStats.name || LOOT_TYPES[lobbyEquipped.weapon]?.name;
       if (lobbyEquipped.weapon === 'rifle') wName = '突击步枪';
       else if (lobbyEquipped.weapon === 'sniper') wName = '狙击步枪';
+      else if (lobbyEquipped.weapon === 'smg') wName = '冲锋枪';
       else if (lobbyEquipped.weapon === 'shotgun') wName = '散弹枪';
       else if (lobbyEquipped.weapon === 'lmg') wName = '轻机枪';
       else if (lobbyEquipped.weapon === 'm1918') wName = 'M1918冲锋枪';
@@ -1546,7 +1351,7 @@
       document.getElementById('lobbyMedkitTxt').textContent = lobbyEquipped.medkit ? '已携带' : '未携带';
       document.getElementById('lobbyMedkitTxt').style.color = lobbyEquipped.medkit ? '#ff3333' : '#888';
       
-      document.getElementById('lobbyGrenadeTxt').textContent = lobbyEquipped.grenade ? LOOT_TYPES[lobbyEquipped.grenade].name : '未携带';
+      document.getElementById('lobbyGrenadeTxt').textContent = lobbyEquipped.grenade ? '已携带' : '未携带';
       document.getElementById('lobbyGrenadeTxt').style.color = lobbyEquipped.grenade ? '#88aa00' : '#888';
 
       renderStashPanel();
@@ -1624,9 +1429,9 @@
             const data = LOOT_TYPES[itemType];
 
             if (s.type === 'helmet' && data.type === 'eq-helmet') {
-              playerHelmet = itemType; removeDraggedItemFromSource(); 
+              playerHelmet = true; removeDraggedItemFromSource(); 
             } else if (s.type === 'armor' && data.type === 'eq-armor') {
-              playerArmor = itemType === 'eqHeavyArmor' ? 80 : (itemType === 'eqSoftArmor' ? 40 : 50); removeDraggedItemFromSource();
+              playerArmor = 50; removeDraggedItemFromSource();
             } else if (s.type === 'weapon' && data.type === 'eq-weapon') {
               if (itemType === 'eqRifleSniper') currentWeapon = 'sniper';
               else if (itemType === 'eqShotgun') currentWeapon = 'shotgun';
@@ -1722,11 +1527,8 @@
 
     window.unequip = function(slotType) {
       let type = '';
-      if (slotType === 'helmet' && playerHelmet) { type = playerHelmet; playerHelmet = null; }
-      else if (slotType === 'armor' && playerArmor > 0) { 
-        type = (playerArmor >= 80) ? 'eqHeavyArmor' : (playerArmor >= 40 ? 'eqSoftArmor' : 'eqArmor'); 
-        playerArmor = 0; 
-      }
+      if (slotType === 'helmet' && playerHelmet) { playerHelmet = false; type = 'eqHelmet'; }
+      else if (slotType === 'armor' && playerArmor > 0) { playerArmor = 0; type = 'eqArmor'; }
       else if (slotType === 'weapon' && currentWeapon) { 
         if (currentWeapon === 'sniper') type = 'eqRifleSniper';
         else if (currentWeapon === 'shotgun') type = 'eqShotgun';
@@ -1738,7 +1540,7 @@
         currentWeapon = null; 
       }
       else if (slotType === 'medkit' && playerMedkits > 0) { playerMedkits--; type = 'medkit'; }
-      else if (slotType === 'grenade' && playerGrenades > 0) { playerGrenades--; type = 'fragGrenade'; } 
+      else if (slotType === 'grenade' && playerGrenades > 0) { playerGrenades--; type = 'grenade'; }
       else return;
 
       const data = LOOT_TYPES[type];
@@ -1750,8 +1552,8 @@
         renderInventoryPanel(); updateHUD();
       } else {
         showMessage('背包空间不足，无法卸下！');
-        if (slotType === 'helmet') playerHelmet = type;
-        else if (slotType === 'armor') playerArmor = (type === 'eqHeavyArmor' ? 80 : (type === 'eqSoftArmor' ? 40 : 50));
+        if (slotType === 'helmet') playerHelmet = true;
+        else if (slotType === 'armor') playerArmor = 50;
         else if (slotType === 'weapon') currentWeapon = 'rifle';
         else if (slotType === 'medkit') playerMedkits++;
         else if (slotType === 'grenade') playerGrenades++;
@@ -1815,17 +1617,9 @@
       renderItems(bpItems, 'mainBpItems', 'bp');
       renderItems(sbItems, 'safeBpItems', 'sb');
 
-      document.getElementById('invHelmetTxt').textContent = playerHelmet ? `${LOOT_TYPES[playerHelmet].name} (双击卸下)` : '未装备';
+      document.getElementById('invHelmetTxt').textContent = playerHelmet ? '耐久: 50/50 (双击卸下)' : '未装备';
       document.getElementById('invHelmetTxt').style.color = playerHelmet ? '#66ccff' : '#888';
-      
-      let armorName = '未装备';
-      if (playerArmor > 0) {
-        if (playerArmor >= 80) armorName = '重型全身护甲';
-        else if (playerArmor >= 40) armorName = '软质防弹衣';
-        else armorName = '防弹衣';
-        armorName += ` (${playerArmor}/80) (双击卸下)`;
-      }
-      document.getElementById('invArmorTxt').textContent = armorName;
+      document.getElementById('invArmorTxt').textContent = playerArmor > 0 ? `耐久: ${playerArmor}/50 (双击卸下)` : '未装备';
       document.getElementById('invArmorTxt').style.color = playerArmor > 0 ? '#66ccff' : '#888';
       
       let wName = '未装备';
@@ -1855,8 +1649,8 @@
       document.getElementById('hpText').textContent = `${Math.max(0, player.hp)} / 100`;
       if (playerArmor > 0) {
         document.getElementById('armorContainer').style.display = 'flex';
-        document.getElementById('armorFill').style.width = (playerArmor / 80 * 100) + '%';
-        document.getElementById('armorText').textContent = `${playerArmor} / 80`;
+        document.getElementById('armorFill').style.width = (playerArmor / 50 * 100) + '%';
+        document.getElementById('armorText').textContent = `${playerArmor} / 50`;
       } else { document.getElementById('armorContainer').style.display = 'none'; }
       
       document.getElementById('staminaFill').style.width = stamina + '%';
@@ -1953,7 +1747,7 @@
             else if (r < 0.55) type = 'green'; else if (r < 0.65) type = 'eqArmor';
             else if (r < 0.75) type = 'eqHelmet'; else if (r < 0.85) type = 'eqRifle';
             else if (r < 0.92) type = 'eqShotgun'; else if (r < 0.98) type = 'eqLMG';
-            else if (r < 0.99) type = 'medkit'; else type = 'fragGrenade';
+            else if (r < 0.99) type = 'medkit'; else type = 'grenade';
 
             if (addLootToInventory(type)) {
               showMessage(`搜到: ${LOOT_TYPES[type].name}，已放入背包。`); 
@@ -1974,23 +1768,6 @@
       if (nearbyLoot && gameState === 'playing' && !isSearching) {
         prompt.style.display = 'block'; prompt.textContent = nearbyLoot.isCorpse ? '按 E 搜刮尸体' : '按 E 搜刮物资';
       } else { prompt.style.display = 'none'; }
-
-      // 检测门
-      nearbyDoor = null;
-      let minDoorDist = 4; 
-      for (const d of doors) {
-        const doorPos = d.pivot.getWorldPosition(new THREE.Vector3());
-        const dist = player.pos.distanceTo(doorPos);
-        if (dist < minDoorDist) {
-          minDoorDist = dist;
-          nearbyDoor = d;
-        }
-      }
-
-      if (nearbyDoor && gameState === 'playing') {
-        prompt.style.display = 'block';
-        prompt.textContent = nearbyDoor.isOpen ? '按 F 关门' : '按 F 开门';
-      }
 
       if (!extractZone) return;
       const dist = new THREE.Vector2(player.pos.x - extractZone.pos.x, player.pos.z - extractZone.pos.z).length();
@@ -2092,7 +1869,10 @@
       const dt = Math.min(clock.getDelta(), 0.1);
       if (gameState === 'menu') return;
 
-      // 更新粒子
+      for (let i = tracers.length - 1; i >= 0; i--) {
+        const t = tracers[i]; t.life -= dt;
+        if (t.life <= 0) { scene.remove(t.mesh); tracers.splice(i, 1); } else { t.mesh.material.opacity = t.life * 10; }
+      }
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i]; p.life -= dt;
         p.mesh.position.addScaledVector(p.vel, dt);
@@ -2100,13 +1880,15 @@
         if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); }
       }
 
-      // 更新手雷
       for (let i = grenadesInFlight.length - 1; i >= 0; i--) {
         const g = grenadesInFlight[i];
         if (g.exploded) continue;
+        
         g.life -= dt;
         g.vel.y -= 20 * dt; 
+        
         g.mesh.position.addScaledVector(g.vel, dt);
+        
         if (g.mesh.position.y <= 0.15 || g.life <= 0) {
           g.exploded = true;
           explode(g.mesh.position);
@@ -2114,15 +1896,6 @@
           grenadesInFlight.splice(i, 1);
         }
       }
-
-      // 更新子弹
-      updateBullets(dt);
-
-      // 门动画
-      doors.forEach(d => {
-        d.currentAngle = THREE.MathUtils.lerp(d.currentAngle, d.targetAngle, 10 * dt);
-        d.pivot.rotation.y = d.currentAngle;
-      });
 
       if (gameState === 'playing') {
         const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
@@ -2230,25 +2003,18 @@
           const dist = enemy.pos.distanceTo(player.pos);
           enemy.mesh.lookAt(player.pos.x, enemy.pos.y, player.pos.z);
           if (dist < 18 && enemy.hp > 0) {
+            // 如果是老师，不攻击，直接跑向玩家然后快速离开（所以只是移动速度快）
             const dir = new THREE.Vector3().subVectors(player.pos, enemy.pos).setY(0).normalize();
             const testX = enemy.pos.x + dir.x * enemy.speed * dt; const testZ = enemy.pos.z + dir.z * enemy.speed * dt;
             if (!checkCol(new THREE.Vector3(testX, enemy.pos.y, testZ))) { enemy.pos.x = testX; enemy.pos.z = testZ; }
             
-            if (enemy.hasWeapon && dist < 20 && now - enemy.lastFire > (enemy.type === 'nailong' ? 0.4 : (enemy.type === 'flash' ? 3.0 : 1.5)) && enemyCanSeePlayer(enemy)) {
+            if (enemy.hasWeapon && dist < 20 && now - enemy.lastFire > (enemy.type === 'nailong' ? 0.4 : 1.5) && enemyCanSeePlayer(enemy)) {
               enemy.lastFire = now;
-              if (Math.random() < (enemy.type === 'nailong' ? 0.9 : (enemy.type === 'flash' ? 0.8 : 0.6))) {
+              if (Math.random() < (enemy.type === 'nailong' ? 0.9 : 0.6)) {
                 const startPos = enemy.pos.clone().add(new THREE.Vector3(0, 1.5, 0));
                 const endPos = player.pos.clone();
-                let tracerColor = 0xff0000;
-                if (enemy.type === 'nailong') tracerColor = 0xffaa00;
-                if (enemy.type === 'flash') tracerColor = 0x00ffff;
-                createTracer(startPos, endPos, tracerColor);
-                
-                let dmg = 15;
-                if (enemy.type === 'nailong') dmg = 10;
-                if (enemy.type === 'flash') dmg = 30;
-                
-                if (takeDamage(dmg)) return; 
+                createTracer(startPos, endPos, enemy.type === 'nailong' ? 0xffaa00 : 0xff0000);
+                if (takeDamage(enemy.type === 'nailong' ? 10 : 15)) return; 
               }
             }
           } else {
@@ -2389,15 +2155,10 @@
           { type: 'eqArmor', price: 400 },
           { type: 'eqHelmet', price: 300 },
           { type: 'medkit', price: 100 },
-          { type: 'fragGrenade', price: 150 },
+          { type: 'grenade', price: 150 },
           { type: 'eqM1918', price: 600 },
           { type: 'eqPistol', price: 200 },
-          { type: 'eqMosin', price: 1500 },
-          { type: 'eqSteelHelmet', price: 500 },
-          { type: 'eqBallisticHelmet', price: 800 },
-          { type: 'eqSoftArmor', price: 700 },
-          { type: 'eqHeavyArmor', price: 1500 },
-          { type: 'blastGrenade', price: 300 }
+          { type: 'eqMosin', price: 1500 }
         ];
         shopItems.forEach(item => {
           const data = LOOT_TYPES[item.type];
@@ -2460,10 +2221,6 @@
         }
         if (e.code === 'KeyE' && gameState === 'playing' && nearbyLoot && !isSearching) {
           isSearching = true; searchProgress = 0; document.getElementById('searchProgress').style.display = 'block';
-        }
-        if (e.code === 'KeyF' && gameState === 'playing' && nearbyDoor) {
-          nearbyDoor.isOpen = !nearbyDoor.isOpen;
-          nearbyDoor.targetAngle = nearbyDoor.isOpen ? -Math.PI / 2 : 0;
         }
         if (e.code === 'KeyH' && gameState === 'playing') { useMedkit(); }
         if (e.code === 'KeyG' && gameState === 'playing') { throwGrenade(); }
